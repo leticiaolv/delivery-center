@@ -4,7 +4,7 @@
 
 **Pergunta de negócio:** *onde a operação de entregas ganha e onde perde dinheiro, e quais pedidos têm risco de cancelamento antes de saírem do hub?*
 
-**Stack:** Python (pandas, seaborn) · SQL (DuckDB) · Power BI · scikit-learn
+**Stack:** Python (pandas, seaborn) · SQL (DuckDB) · Power BI · scikit-learn · Streamlit · IA generativa (RAG + text-to-SQL)
 
 ---
 
@@ -74,6 +74,9 @@ delivery-center/
 - [x] Modelo estrela (camada *marts*), exportado em Parquet para o Power BI
 - [ ] Dashboard no Power BI: visões executiva, logística e financeira
 - [ ] Modelo de previsão de cancelamento (scikit-learn)
+- [ ] Relatório de achados: metodologia, decisões de qualidade, resultados, limitações e recomendações
+- [ ] Agente de IA "Pergunte aos dados" (Streamlit): RAG sobre o relatório de achados para perguntas de contexto e text-to-SQL sobre o modelo estrela para perguntas numéricas, mostrando a consulta usada
+- [ ] Botão no dashboard do Power BI que abre o agente
 
 ---
 
