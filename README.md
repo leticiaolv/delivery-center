@@ -1,6 +1,6 @@
 # Delivery Center: unit economics de uma operação de last-mile
 
-> 🚧 **Projeto em andamento.** Etapa atual: diagnóstico de qualidade dos dados ✅ · próxima: modelagem em SQL.
+> 🚧 **Projeto em andamento.** Qualidade dos dados ✅ · modelagem em SQL em andamento (camadas raw ✅ e staging de pedidos ✅).
 
 **Pergunta de negócio:** *onde a operação de entregas ganha e onde perde dinheiro, e quais pedidos têm risco de cancelamento antes de saírem do hub?*
 
@@ -44,7 +44,11 @@ O notebook termina com uma tabela de **12 problemas encontrados e a decisão de 
 delivery-center/
 ├── notebooks/
 │   ├── 01_exploracao.ipynb        # leitura das 7 tabelas e primeiro reconhecimento
-│   └── 02_qualidade_dados.ipynb   # diagnóstico de qualidade e decisões de tratamento
+│   ├── 02_qualidade_dados.ipynb   # diagnóstico de qualidade e decisões de tratamento
+│   └── 03_sql.ipynb               # execução e conferência das camadas SQL
+├── sql/
+│   ├── 01_raw.sql                 # carga dos CSVs, sem tratamento
+│   └── 02_staging.sql             # fuso corrigido, colunas derivadas e flags de qualidade
 ├── imagens/                       # gráficos usados neste README
 ├── environment.yml                # ambiente Python (Anaconda)
 └── data/                          # CSVs do Kaggle (fora do repositório)
@@ -64,7 +68,9 @@ delivery-center/
 
 - [x] Exploração inicial
 - [x] Diagnóstico de qualidade dos dados
-- [ ] Modelo estrela em SQL, com as regras de tratamento (camada *staging*)
+- [x] Camada raw em SQL (DuckDB)
+- [ ] Camada staging: `stg_orders` ✅, demais tabelas em andamento
+- [ ] Modelo estrela (camada *marts*)
 - [ ] Dashboard no Power BI: visões executiva, logística e financeira
 - [ ] Modelo de previsão de cancelamento (scikit-learn)
 
