@@ -1,0 +1,14 @@
+# Ambiente do projeto (Anaconda). Para recriar:  conda env create -f environment.yml
+name: delivery-center
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pandas
+  - numpy
+  - matplotlib
+  - seaborn
+  - python-duckdb
+  - pyarrow
+  - notebook
+  - ipykernel

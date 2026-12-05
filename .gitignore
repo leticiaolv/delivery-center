@@ -1,0 +1,7 @@
+# Dados do Kaggle: licença "© Original Authors", não podem ser redistribuídos
+data/
+
+# Ambiente Python e arquivos temporários
+.venv/
+__pycache__/
+.ipynb_checkpoints/
