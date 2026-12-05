@@ -67,8 +67,118 @@ SELECT
     month(order_moment_created)         AS mes_pedido,
     isodow(order_moment_created)        AS dia_semana,   -- 1 = segunda ... 7 = domingo
 
-    -- Flags de qualidade (verdadeiro = registro com problema naquela métrica)
-    order_amount > 5000                 AS flag_valor_extremo,      -- decisão 6
-    order_metric_cycle_time > 24 * 60   AS flag_ciclo_invalido,     -- decisão 8: ciclo acima de 24 h
-    order_delivery_cost IS NULL         AS flag_sem_custo_entrega   -- decisão 9
+    -- Flags de qualidade (verdadeiro = registro com problema naquela métrica).
+    -- COALESCE(..., FALSE) garante que a flag nunca fique vazia: sem informação = sem problema detectado
+    order_amount > 5000                                  AS flag_valor_extremo,      -- decisão 6
+    COALESCE(order_metric_cycle_time > 24 * 60, FALSE)   AS flag_ciclo_invalido,     -- decisão 8: ciclo acima de 24 h
+    order_delivery_cost IS NULL                          AS flag_sem_custo_entrega,  -- decisão 9
+
+    -- Decisão 8 (continuação): tempos impossíveis.
+    -- LEAST devolve o menor valor da lista, ignorando os vazios. Se o menor for negativo,
+    -- alguma métrica de tempo é negativa; se alguma etapa for anterior à criação, o relógio falhou
+    COALESCE(LEAST(order_metric_collected_time, order_metric_paused_time, order_metric_production_time,
+                   order_metric_walking_time, order_metric_expediton_speed_time,
+                   order_metric_transit_time, order_metric_cycle_time) < 0, FALSE)
+    OR COALESCE(LEAST(order_moment_accepted, order_moment_ready, order_moment_collected,
+                      order_moment_in_expedition, order_moment_delivering, order_moment_delivered,
+                      order_moment_finished) < order_moment_created, FALSE)
+                                                         AS flag_tempo_inconsistente
 FROM pedidos;
+
+
+-- ---------------------------------------------------------------------
+-- stg_payments: pagamentos (1 pedido pode ter vários: ex. voucher + online)
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE TABLE stg_payments AS
+SELECT
+    payment_id,
+    payment_order_id                   AS order_id,       -- é sempre igual a order_id (notebook 02, seção 2)
+    payment_amount,
+    payment_fee,                                          -- taxa cobrada pelo meio de pagamento
+    payment_method,
+    payment_status,
+
+    -- Agrupa os 15 métodos em poucas categorias, mais fáceis de ler num dashboard
+    CASE
+        WHEN payment_method LIKE 'VOUCHER%'                          THEN 'Voucher'
+        WHEN payment_method = 'ONLINE'                               THEN 'Online'
+        WHEN payment_method IN ('CREDIT', 'CREDIT_STORE',
+                                'INSTALLMENT_CREDIT_STORE')          THEN 'Cartão de crédito'
+        WHEN payment_method IN ('DEBIT', 'DEBIT_STORE')              THEN 'Cartão de débito'
+        WHEN payment_method = 'MEAL_BENEFIT'                         THEN 'Vale-refeição'
+        WHEN payment_method = 'MONEY'                                THEN 'Dinheiro'
+        ELSE 'Outros'      -- PAYMENT_LINK, BANK_TRANSFER_DC, STORE_DIRECT_PAYMENT
+    END                                AS grupo_pagamento,
+
+    payment_method LIKE 'VOUCHER%'     AS flag_voucher,
+    payment_status = 'CHARGEBACK'      AS flag_estorno     -- pagamento contestado e devolvido
+FROM raw_payments;
+
+
+-- ---------------------------------------------------------------------
+-- stg_deliveries: entregas (1 pedido pode ter mais de uma)
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE TABLE stg_deliveries AS
+SELECT
+    delivery_id,
+    delivery_order_id                          AS order_id,   -- é sempre igual a order_id
+    driver_id,
+    delivery_status,
+    delivery_distance_meters,
+    delivery_distance_meters / 1000.0          AS distancia_km,
+
+    -- Faixas de distância usadas no teste de hipótese do notebook 02 (seção 5.1)
+    CASE
+        WHEN delivery_distance_meters IS NULL       THEN 'Sem informação'
+        WHEN delivery_distance_meters <= 10000      THEN 'Até 10 km'
+        WHEN delivery_distance_meters <= 50000      THEN '10 a 50 km'
+        WHEN delivery_distance_meters <= 100000     THEN '50 a 100 km'
+        ELSE 'Acima de 100 km'
+    END                                        AS faixa_distancia,
+
+    -- Decisão 7: acima de 100 km é erro de coordenada da loja, não entrega real
+    COALESCE(delivery_distance_meters > 100000, FALSE)  AS flag_distancia_invalida,
+    -- Decisão 5: entrega sem entregador identificado
+    driver_id IS NULL                                   AS flag_sem_entregador
+FROM raw_deliveries;
+
+
+-- ---------------------------------------------------------------------
+-- Cadastros (futuras dimensões): traduz as categorias para o dashboard
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE TABLE stg_drivers AS
+SELECT
+    driver_id,
+    CASE driver_modal WHEN 'MOTOBOY' THEN 'Moto' WHEN 'BIKER' THEN 'Bicicleta' END     AS modal,
+    CASE driver_type  WHEN 'FREELANCE' THEN 'Freelancer'
+                      WHEN 'LOGISTIC OPERATOR' THEN 'Operador logístico' END          AS tipo_entregador
+FROM raw_drivers;
+
+CREATE OR REPLACE TABLE stg_stores AS
+SELECT
+    store_id,
+    hub_id,
+    TRIM(store_name)                           AS store_name,       -- remove espaços sobrando no fim do nome
+    CASE store_segment WHEN 'FOOD' THEN 'Comida' WHEN 'GOOD' THEN 'Produtos' END   AS segmento,
+    store_plan_price                           AS preco_plano,      -- mensalidade paga pela loja (vazia em 115 lojas)
+    store_latitude,
+    store_longitude,
+    store_latitude IS NULL OR store_longitude IS NULL   AS flag_sem_coordenada
+FROM raw_stores;
+
+CREATE OR REPLACE TABLE stg_hubs AS
+SELECT
+    hub_id,
+    hub_name,
+    hub_city,
+    hub_state,
+    hub_latitude,
+    hub_longitude
+FROM raw_hubs;
+
+CREATE OR REPLACE TABLE stg_channels AS
+SELECT
+    channel_id,
+    channel_name,
+    CASE channel_type WHEN 'MARKETPLACE' THEN 'Marketplace' WHEN 'OWN CHANNEL' THEN 'Canal próprio' END   AS tipo_canal
+FROM raw_channels;
