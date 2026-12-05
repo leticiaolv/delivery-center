@@ -1,8 +1,11 @@
 -- =====================================================================
 -- CAMADA STAGING (preparação)
--- Uma tabela stg_ por fonte, ainda com 1 linha por registro original,
+-- Uma view stg_ por fonte, ainda com 1 linha por registro original,
 -- mas com fuso horário corrigido, colunas derivadas e flags de qualidade.
 -- As regras vêm das decisões documentadas no notebook 02_qualidade_dados.
+--
+-- VIEW, e não TABLE: a view é uma consulta salva, recalculada a cada uso.
+-- Não ocupa espaço extra e está sempre sincronizada com a camada raw.
 -- =====================================================================
 
 
@@ -23,7 +26,7 @@ CREATE OR REPLACE MACRO utc_para_brasilia(ts) AS
 -- ---------------------------------------------------------------------
 -- stg_orders: pedidos
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE TABLE stg_orders AS
+CREATE OR REPLACE VIEW stg_orders AS
 WITH pedidos AS (
     SELECT
         -- Identificação e status
@@ -89,7 +92,7 @@ FROM pedidos;
 -- ---------------------------------------------------------------------
 -- stg_payments: pagamentos (1 pedido pode ter vários: ex. voucher + online)
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE TABLE stg_payments AS
+CREATE OR REPLACE VIEW stg_payments AS
 SELECT
     payment_id,
     payment_order_id                   AS order_id,       -- é sempre igual a order_id (notebook 02, seção 2)
@@ -118,7 +121,7 @@ FROM raw_payments;
 -- ---------------------------------------------------------------------
 -- stg_deliveries: entregas (1 pedido pode ter mais de uma)
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE TABLE stg_deliveries AS
+CREATE OR REPLACE VIEW stg_deliveries AS
 SELECT
     delivery_id,
     delivery_order_id                          AS order_id,   -- é sempre igual a order_id
@@ -146,7 +149,7 @@ FROM raw_deliveries;
 -- ---------------------------------------------------------------------
 -- Cadastros (futuras dimensões): traduz as categorias para o dashboard
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE TABLE stg_drivers AS
+CREATE OR REPLACE VIEW stg_drivers AS
 SELECT
     driver_id,
     CASE driver_modal WHEN 'MOTOBOY' THEN 'Moto' WHEN 'BIKER' THEN 'Bicicleta' END     AS modal,
@@ -154,7 +157,7 @@ SELECT
                       WHEN 'LOGISTIC OPERATOR' THEN 'Operador logístico' END          AS tipo_entregador
 FROM raw_drivers;
 
-CREATE OR REPLACE TABLE stg_stores AS
+CREATE OR REPLACE VIEW stg_stores AS
 SELECT
     store_id,
     hub_id,
@@ -166,7 +169,7 @@ SELECT
     store_latitude IS NULL OR store_longitude IS NULL   AS flag_sem_coordenada
 FROM raw_stores;
 
-CREATE OR REPLACE TABLE stg_hubs AS
+CREATE OR REPLACE VIEW stg_hubs AS
 SELECT
     hub_id,
     hub_name,
@@ -176,7 +179,7 @@ SELECT
     hub_longitude
 FROM raw_hubs;
 
-CREATE OR REPLACE TABLE stg_channels AS
+CREATE OR REPLACE VIEW stg_channels AS
 SELECT
     channel_id,
     channel_name,
